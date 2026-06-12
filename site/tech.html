@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentic Soundtracks - How the Music Is Generated</title>
+<meta name="description" content="Step-by-step: how our games compose their own soundtracks in code. Seed, genome, scheduler, oscillators - and how Bandlings turns gameplay into the arrangement.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c0e16'/%3E%3Cpath d='M20 42V18l24-4v22' fill='none' stroke='%23ff5ca8' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='20' cy='44' r='8' fill='%2346e6ff'/%3E%3Ccircle cx='44' cy='38' r='8' fill='%237dff8a'/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#0c0e16; --card:#161a28; --ink:#e8ecf8; --dim:#8b93b0; --neon:#ff5ca8; --cyan:#46e6ff; --lime:#7dff8a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(120% 80% at 50% -10%,#1b2140,#0c0e16 60%); color:var(--ink);
+         font:16px/1.6 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif; padding:36px 18px 60px; }
+  .wrap { max-width:760px; margin:0 auto; }
+  h1 { font-size:28px; margin:0 0 8px; }
+  h1 em { color:var(--cyan); font-style:normal; }
+  .sub { color:var(--dim); margin:0 0 22px; }
+  .step { background:var(--card); border:1px solid #232a40; border-radius:16px; padding:18px 22px; margin:0 0 16px; }
+  .step h2 { margin:0 0 8px; font-size:18px; }
+  .step h2 .n { color:var(--neon); font-family:ui-monospace,Menlo,monospace; margin-right:8px; }
+  .step p { color:#b9bfd6; font-size:14.5px; margin:0 0 10px; }
+  .step p:last-child { margin-bottom:0; }
+  pre { background:#0c0e16; border:1px solid #232a40; border-radius:10px; padding:12px 14px; overflow-x:auto;
+        font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; color:#9fd8e8; margin:0 0 10px; }
+  code { background:#0c0e16; border:1px solid #232a40; border-radius:6px; padding:1px 6px;
+         font:12.5px ui-monospace,Menlo,monospace; color:#9fd8e8; }
+  .k { color:var(--lime); }
+  .secthead { font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); margin:26px 0 10px; }
+  a { color:var(--cyan); }
+  .back { display:inline-block; margin-bottom:18px; color:var(--cyan); text-decoration:none; font-size:14px; }
+  footer { color:var(--dim); font-size:13px; margin-top:26px; line-height:1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; back to the live engine</a>
+  <h1>How Agentic Soundtracks generates music, <em>step by step</em></h1>
+  <p class="sub">No samples, no licensed tracks, no AI audio model, no API. A game-building agent can call the
+     same tiny contract - seed + vibe in, soundtrack out. Two systems share one idea: a song is just
+     a small program. This is exactly what runs in Bandlings and in 170+ shipped games.</p>
+
+  <div class="step" style="border-color:#46e6ff">
+    <h2 style="color:#46e6ff">The 30-second version</h2>
+    <p style="font-size:18px;line-height:1.7;color:#e8ecf8">
+      1 &middot; Your text becomes a number: the game's name is hashed into a 32-bit genome.<br>
+      2 &middot; Slices of that number pick the key, the chords, the melody shape and the tempo.<br>
+      3 &middot; A scheduler walks a 16-step grid and spawns one oscillator per note. No files, no samples, no AI model.<br>
+      4 &middot; In Bandlings the board IS the band: tier = instrument, merging a monster upgrades the song.
+    </p>
+  </div>
+
+  <div class="secthead">The long version, if anyone asks</div>
+
+  <div class="secthead">Part 1 - the live engine (what you hear on the home page and in Bandlings)</div>
+
+  <div class="step">
+    <h2><span class="n">01</span>Identity becomes a seed</h2>
+    <p>The engine hashes the game's identity (its title and path, or whatever you type into the box)
+       with an FNV-1a-style hash into a 32-bit number. Same text in, same number out, forever - which is why the same
+       seed always plays the same song, on any device.</p>
+    <pre>var h = 2166136261;
+for (var i = 0; i &lt; key.length; i++) {
+  h ^= key.charCodeAt(i);
+  h = (h * 16777619) >>> 0;
+}   // "Doom" -> one specific 32-bit genome</pre>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">02</span>The seed becomes a musical genome</h2>
+    <p>Independent bit-slices of that one number make the musical decisions, so two games never make
+       the same combination of choices:</p>
+    <pre>root      = roots[(seed >>> 5)  % 4]   <span class="k">// key (each preset has 4 keys)</span>
+prog      = PROGS[(seed >>> 9)  % 8]   <span class="k">// chord progression pool</span>
+contour   = SHAPE[(seed >>> 23) % 6]   <span class="k">// melody shape pool</span>
+bpm       = base * (0.92 + slice(seed >>> 13) * 0.16)  <span class="k">// +/-8% tempo</span>
+startBar  = (seed >>> 17) % prog.length</pre>
+    <p>Progressions are written as scale degrees (I-vi-IV-V, vi-IV-I-V, jazz turnaround, ...), so the
+       same progression automatically colors major or minor depending on the preset's scale.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">03</span>A preset picks the instrument kit and mood</h2>
+    <p>Six presets define scale (major/minor), oscillator waveforms, drums on/off, loudness and arp
+       density: <code>cozy</code>, <code>synth</code>, <code>arcade</code>, <code>calm</code>,
+       <code>idle</code>, <code>tense</code>. When you type a game name on the home page, a small
+       agent maps keywords to a preset ("Doom" &rarr; <code>tense</code>: E-minor scale, sawtooth
+       leads, square-wave bass, driving kick). The text itself is the seed, so describing the game
+       IS composing its soundtrack.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">04</span>A lookahead scheduler walks the bar grid</h2>
+    <p>One WebAudio <code>AudioContext</code>. A 30ms timer keeps about 250ms of audio scheduled ahead
+       (the standard look-ahead pattern, immune to frame drops). Each bar is 16 sixteenth-steps:</p>
+    <pre>step 0:  pad chord (triad stacked in-scale) + bass root + kick
+step 8:  bass + kick again (beat 3)
+every arp step: lead note walks the chord FOLLOWING THE CONTOUR,
+                jumping an octave in the bar's second half
+odd steps: hi-hat = 35ms burst of white noise through a 7kHz highpass</pre>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">05</span>Every note is an oscillator born on schedule</h2>
+    <p>There are no audio files anywhere. Each note is an
+       <code>OscillatorNode</code> &rarr; gain envelope (exponential attack/release) &rarr; optional
+       lowpass &rarr; master gain, created at its scheduled time and destroyed when it ends. The kick
+       is a sine that pitch-glides 130Hz&rarr;48Hz in 160ms. Open devtools, filter Network by media:
+       zero requests.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">06</span>Bandlings: gameplay IS the arrangement</h2>
+    <p>In Bandlings the seed is per-player and the orchestration is literally the board state, on one
+       shared 8-bar loop:</p>
+    <pre>tier 1 monsters  -> percussion (each layers its own rhythm mask)
+tier 2           -> bass (same-tier monsters rotate bar by bar)
+tier 3           -> chords / arpeggio
+tier 4           -> lead melody (contour with rests)
+tier 5           -> choir (sustained detuned pair, every 2 bars)</pre>
+    <p>Hatch a monster: a new voice joins. Merge two: their lane upgrades. Lose the run: your song's
+       earnings bank, the band persists. "Save my song" re-renders the exact same schedule into an
+       <code>OfflineAudioContext</code> and downloads it as a 16-bit WAV - your collection, as a track.</p>
+  </div>
+
+  <div class="secthead">Part 2 - the code-DAW (bespoke tracks for flagship games)</div>
+
+  <div class="step">
+    <h2><span class="n">07</span>Compose: oscillators with a music degree</h2>
+    <p>A 500-line Python "code-DAW" (numpy/scipy) builds richer instruments than the browser engine:
+       band-limited additive saws (harmonics summed below Nyquist - no aliasing), 7-voice detuned
+       supersaws, an FM electric piano, and synthesized drums (pitch-glide kick, tone+noise snare,
+       triple-burst clap, highpassed hats).</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">08</span>Arrange: hand-written sections, seed-varied songs</h2>
+    <p>Three hand-arranged styles (synthwave 116 BPM, swung lofi 76 BPM, ambient calm 64 BPM) with
+       intro / breakdown / drop sections. The per-game seed transposes the key (-6..+5 semitones),
+       nudges tempo +/-6%, and picks the chord progression and melody from pools - so two synthwave
+       games are different songs, not the same song in a new key.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">09</span>Mix and master, still in code</h2>
+    <pre>voices -> sidechain duck (to the kick) -> ping-pong stereo delay
+       -> convolution reverb (the impulse response is GENERATED:
+          decaying filtered noise + 3 early reflections)
+       -> soft-knee compression -> tanh limiter -> 44.1kHz WAV -> ffmpeg mp3</pre>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">10</span>Ship: bespoke first, engine as the safety net</h2>
+    <p>The factory renders a bespoke track per game (<code>gen_soundtrack.sh</code>). In the game,
+       <code>GF.bgMusic()</code> plays that file on the first tap and, if it is missing or fails to
+       decode, falls back to the live engine from Part 1 - so no game can ever ship silent.</p>
+  </div>
+
+  <footer>
+    Try it live: <a href="/?seed=Doom%20Eternal">/?seed=Doom Eternal</a> &middot; <a href="/?seed=cozy-tea-garden">/?seed=cozy-tea-garden</a>
+    &middot; <a href="https://game-factory.tech/p/bandlings">Play Bandlings</a><br>
+    Built in London, 12 June 2026.
+  </footer>
+</div>
+</body>
+</html>

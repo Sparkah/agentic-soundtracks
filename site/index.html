@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentic Soundtracks - Music for LLM-Built Games</title>
+<meta name="description" content="Agent-callable music generation for HTML5 games: pass a game idea or seed, infer a vibe, and ship a deterministic soundtrack in code.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c0e16'/%3E%3Cpath d='M20 42V18l24-4v22' fill='none' stroke='%23ff5ca8' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='20' cy='44' r='8' fill='%2346e6ff'/%3E%3Ccircle cx='44' cy='38' r='8' fill='%237dff8a'/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#0c0e16; --card:#161a28; --ink:#e8ecf8; --dim:#8b93b0; --neon:#ff5ca8; --cyan:#46e6ff; --lime:#7dff8a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(120% 80% at 50% -10%,#1b2140,#0c0e16 60%); color:var(--ink);
+         font:16px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif; padding:36px 18px 60px; }
+  .wrap { max-width:760px; margin:0 auto; }
+  h1 { font-size:30px; margin:0 0 8px; letter-spacing:.3px; }
+  h1 .a { color:var(--neon); } h1 .b { color:var(--cyan); }
+  .sub { color:var(--dim); margin:0 0 18px; max-width:640px; }
+  .heroRow { display:flex; flex-wrap:wrap; gap:12px; margin:0 0 28px; align-items:center; }
+  .cta { display:inline-block; background:var(--neon); color:#0c0e16; font-weight:700; border-radius:12px;
+         padding:12px 22px; text-decoration:none; font-size:16px; }
+  .cta:hover { filter:brightness(1.1); }
+  .cta.ghost { background:transparent; color:var(--cyan); border:1px solid #2c3450; font-weight:600; }
+  .card { background:var(--card); border:1px solid #232a40; border-radius:16px; padding:20px 22px; margin:0 0 18px;
+          box-shadow:0 10px 40px rgba(0,0,0,.35); }
+  .card h2 { margin:0 0 4px; font-size:20px; }
+  .meta { color:var(--dim); font-size:13.5px; margin:0 0 14px; }
+  .neonh h2 { color:var(--neon); } .cyanh h2 { color:var(--cyan); } .limeh h2 { color:var(--lime); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .chip { display:inline-block; font-size:14px; color:var(--ink); background:#0c0e16; border:1px solid #2c3450;
+          border-radius:999px; padding:7px 16px; cursor:pointer; text-decoration:none; user-select:none; }
+  .chip:hover { border-color:var(--cyan); }
+  .chip.on { border-color:var(--neon); color:var(--neon); box-shadow:0 0 12px rgba(255,92,168,.25); }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0 4px; }
+  input[type=text] { background:#0c0e16; border:1px solid #2c3450; color:var(--ink); border-radius:10px;
+          padding:9px 12px; font-size:15px; width:230px; }
+  button { background:#0c0e16; border:1px solid #2c3450; color:var(--ink); border-radius:10px;
+          padding:9px 16px; font-size:15px; cursor:pointer; }
+  button:hover { border-color:var(--cyan); }
+  button.primary { border-color:var(--neon); color:var(--neon); }
+  .genome { background:#0c0e16; border:1px solid #232a40; border-radius:12px; padding:12px 14px; margin-top:14px;
+            font:13.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--dim); }
+  .genome b { color:var(--cyan); font-weight:600; }
+  .genome .vibe { color:var(--lime); }
+  .hint { color:var(--lime); font-size:14px; margin-top:10px; animation:pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity:.55; } 50% { opacity:1; } }
+  audio { width:100%; margin-top:6px; }
+  .tag { display:inline-block; font-size:12px; color:var(--dim); border:1px solid #2c3450; border-radius:999px;
+         padding:2px 10px; margin:0 6px 6px 0; }
+  .band { display:flex; gap:18px; align-items:center; flex-wrap:wrap; }
+  .band img { width:200px; border-radius:12px; border:1px solid #2c3450; }
+  .band .tx { flex:1; min-width:240px; }
+  footer { color:var(--dim); font-size:13px; margin-top:26px; line-height:1.7; }
+  footer a { color:var(--cyan); }
+  code { background:#0c0e16; border:1px solid #232a40; border-radius:6px; padding:1px 6px; font-size:12.5px; }
+  canvas#c { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span class="a">Agentic Soundtracks</span>: <span class="b">music for LLM-built games</span></h1>
+  <p class="sub">An LLM agent can call this like a tiny music tool: pass a game idea or seed, infer a vibe,
+     and ship a deterministic soundtrack immediately. Our game factory uses it in every HTML5 game:
+     the baseline engine is zero-asset - no licensed tracks, no samples, no API dependency
+     (flagship builds add code-rendered tracks). Tap once below and it plays; then open the game built on it.</p>
+  <div class="heroRow">
+    <a class="cta" href="https://game-factory.tech/p/bandlings" target="_blank" rel="noopener">Open Bandlings - the game built on this engine</a>
+    <a class="cta ghost" href="/tech">how the music is generated -></a>
+  </div>
+
+  <div class="card neonh">
+    <h2>1 &middot; The live engine (tap once - it plays in this page)</h2>
+    <p class="meta">This exact WebAudio engine ships inside every game we publish. Type a game brief and the
+       agent-facing mapper picks the vibe; a per-seed musical genome picks key, chord progression, melody contour and tempo,
+       so 170+ shipped games each play a different song from the same 300 lines of code.</p>
+    <div class="chips" id="presets"></div>
+    <div class="row">
+      <input type="text" id="seed" placeholder='type a game... try "Doom Eternal"'>
+      <button id="newseed">compose it</button>
+      <button id="dice">random song</button>
+      <button class="primary" id="mute">mute</button>
+    </div>
+    <div class="genome" id="genome">loading engine...</div>
+    <div class="hint" id="hint">tap anywhere to start the audio (browser autoplay rule)</div>
+  </div>
+
+  <div class="card limeh">
+    <h2>2 &middot; Bandlings: the engine became a game</h2>
+    <div class="band">
+      <img src="bandlings.webp" alt="Bandlings cover art">
+      <div class="tx">
+        <p class="meta" style="margin-bottom:8px">Merge game where your monster collection IS the music.
+           Every creature plays a looping part on one shared tempo grid: tier 1 drums, tier 2 bass,
+           tier 3 chords, tier 4 lead, tier 5 choir. Merging upgrades both the monster and its
+           instrument, so the song literally grows as you play. Per-player seed: your song is yours.
+           You can export it as a WAV from inside the game.</p>
+        <a class="cta" href="https://game-factory.tech/p/bandlings" target="_blank" rel="noopener">Play Bandlings</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card cyanh">
+    <h2>3 &middot; The code-DAW (offline renders, same idea, bigger sound)</h2>
+    <p class="meta">For flagship builds a 500-line numpy/scipy "code-DAW" composes and masters a full track:
+       band-limited oscillators, FM e-piano, synthesized drums, convolution reverb, sidechain, bus
+       compression. No model, no API, free local CPU. These two are real in-game tracks:</p>
+    <span class="tag">synthwave &middot; A minor &middot; 116 BPM &middot; ships in Crash Buggy</span>
+    <audio controls loop preload="none" src="neon_drive.mp3"></audio>
+    <span class="tag">lofi &middot; F major 7ths &middot; 76 BPM swung &middot; ships in Idle Noodle Bar</span>
+    <audio controls loop preload="none" src="slow_morning.mp3"></audio>
+  </div>
+
+  <div class="card cyanh">
+    <h2>4 &middot; Even this demo's voice is generated</h2>
+    <p class="meta">The event announcer below is ElevenLabs TTS (Creator tier, courtesy of today's event) -
+       the one piece of audio here that a model made. Everything else: pure code.</p>
+    <audio controls preload="none" src="announcer.mp3"></audio>
+  </div>
+
+  <footer>
+    Same seed = same song, every time (deterministic). Open devtools, filter Network by audio:
+    the live engine fetches nothing. Full pipeline: <a href="/tech">how the music is generated</a>.<br>
+    Stack: vanilla JS + WebAudio (runtime engine), Python numpy/scipy + ffmpeg (code-DAW),
+    ElevenLabs (announcer voice), built with Codex review passes, deployed on Vercel. Built in London, 12 June 2026.
+  </footer>
+</div>
+
+<script>
+  // seed + preset come from the URL so every song is a shareable, reproducible link
+  window.__GF_PAGE_MODE = 1;   // tell gf-lib this is a scrollable page, not a game
+  var qs = new URLSearchParams(location.search);
+  var SEED = qs.get('seed') || 'built-in-london';
+  var PRESET = qs.get('preset') || '';
+  var VALID = ['cozy','synth','arcade','calm','idle','tense'];
+
+  // vibe inference: the agent maps what you typed to one of the engine presets
+  var VIBES = [
+    ['tense',  /doom|hell|demon|metal|horror|dark|zombie|\bwar|boss|blood|slay|\brip\b|tear|carnage/i],
+    ['synth',  /neon|drive|race|racer|cyber|retro|runner|night|outrun|chase/i],
+    ['arcade', /arcade|pixel|\bcoin|score|blast|shoot|invader|brick|jump/i],
+    ['cozy',   /cozy|farm|cafe|\btea\b|garden|cottage|bakery|knit|picnic/i],
+    ['calm',   /zen|\bspa\b|ambient|ocean|space|drift|cloud|meditat|float/i],
+    ['idle',   /idle|tycoon|shop|factory|clicker|empire|miner|merge/i],
+  ];
+  function inferVibe(text) {
+    for (var i = 0; i < VIBES.length; i++) if (VIBES[i][1].test(text)) return VIBES[i][0];
+    return null;
+  }
+  var DETECTED = inferVibe(SEED);
+  if (VALID.indexOf(PRESET) < 0) PRESET = DETECTED || 'synth';
+  window.GF_GAME_KEY = SEED;          // gf-lib derives the musical genome from this
+  window.__GF_MUSIC_DEBUG = 1;        // expose the resolved genome for the readout
+</script>
+<script src="gf-lib.js"></script>
+<script>
+  (function () {
+    function nav(seed, preset) {
+      var p = '?seed=' + encodeURIComponent(seed);
+      if (preset) p += '&preset=' + encodeURIComponent(preset);
+      location.search = p;
+    }
+    // preset chips
+    var box = document.getElementById('presets');
+    VALID.forEach(function (p) {
+      var a = document.createElement('span');
+      a.className = 'chip' + (p === PRESET ? ' on' : '');
+      a.textContent = p;
+      a.addEventListener('click', function () { if (p !== PRESET) nav(SEED, p); });
+      box.appendChild(a);
+    });
+    document.getElementById('seed').value = SEED;
+    document.getElementById('newseed').addEventListener('click', function () {
+      var v = document.getElementById('seed').value.trim() || 'built-in-london';
+      nav(v, inferVibe(v) || '');   // let the agent pick the vibe from the text
+    });
+    document.getElementById('seed').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') document.getElementById('newseed').click();
+    });
+    document.getElementById('dice').addEventListener('click', function () {
+      nav('song-' + Math.floor(Math.random() * 100000), PRESET);
+    });
+    var muted = false;
+    document.getElementById('mute').addEventListener('click', function () {
+      muted = !muted;
+      try { GF.setMusicMuted(muted); } catch (e) {}
+      this.textContent = muted ? 'unmute' : 'mute';
+    });
+
+    // arm the engine exactly the way games do: call before any gesture,
+    // gf-lib starts the audio on the first tap (autoplay policy)
+    try { GF.startMusic({ preset: PRESET, muted: false }); } catch (e) {}
+
+    // genome readout
+    function noteName(hz) {
+      var NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+      var m = Math.round(12 * Math.log(hz / 440) / Math.LN2) + 69;
+      return NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+    }
+    var ROMAN = ['I','ii','iii','IV','V','vi','vii'];
+    function contourSvg(c) {
+      var pts = c.map(function (v, i) { return (i * 14 + 4) + ',' + (20 - v * 7); }).join(' ');
+      return '<svg width="' + (c.length * 14 + 8) + '" height="24" style="vertical-align:middle">' +
+             '<polyline points="' + pts + '" fill="none" stroke="#46e6ff" stroke-width="2"/></svg>';
+    }
+    var g = window.__gfMusicResolved;
+    var el = document.getElementById('genome');
+    if (g) {
+      var safeSeed = SEED.replace(/[<>&]/g, '');
+      el.innerHTML =
+        (DETECTED ? '<span class="vibe">vibe detected: "' + DETECTED + '" (from "' + safeSeed + '")</span><br>' : '') +
+        'seed <b>"' + safeSeed + '"</b> resolved to:<br>' +
+        'key <b>' + noteName(g.root) + '</b> &middot; tempo <b>' + g.bpm + ' BPM</b> &middot; ' +
+        'progression <b>' + g.prog.map(function (d) { return ROMAN[d % 7]; }).join(' - ') + '</b><br>' +
+        'melody contour ' + contourSvg(g.contour) + ' &middot; preset <b>' + g.preset + '</b>' +
+        ' &middot; 32-bit genome <b>0x' + (g.seed >>> 0).toString(16) + '</b>';
+    } else {
+      el.textContent = 'engine did not boot (check console)';
+    }
+    // hide the tap hint once audio is actually running
+    var hide = function () {
+      setTimeout(function () {
+        document.getElementById('hint').style.display = 'none';
+      }, 300);
+      ['pointerdown','keydown','touchstart'].forEach(function (ev) {
+        document.removeEventListener(ev, hide, true);
+      });
+    };
+    ['pointerdown','keydown','touchstart'].forEach(function (ev) {
+      document.addEventListener(ev, hide, true);
+    });
+  })();
+</script>
+</body>
+</html>
